@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scrapy-proxyhat"
-version = "0.1.2"
+version = "0.1.3"
 description = "Scrapy downloader middleware for ProxyHat residential proxies — rotation, geo-targeting, sticky sessions."
 readme = "README.md"
 license = "MIT"
@@ -24,7 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Internet :: WWW/HTTP",
 ]
-dependencies = ["scrapy>=2.11", "proxyhat>=0.2.0"]
+dependencies = ["scrapy>=2.11,<3", "proxyhat>=0.2.0,<1.0"]
 
 [project.urls]
 Homepage = "https://proxyhat.com"

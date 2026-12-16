@@ -13,6 +13,31 @@ if TYPE_CHECKING:
 _TARGETING_KEYS = ("country", "region", "city", "sticky", "filter")
 
 
+def _is_usable(user: Any) -> bool:
+    """True if a sub-user can authenticate and still has traffic.
+
+    Only ``lifecycle_status == "active"`` authenticates (empty/missing counts as
+    active); ``provisioning`` ones 401 until registered; suspended ones are refused.
+    A traffic cap applies only when ``is_traffic_limited``: then ``traffic_limit == 0``
+    means *no* traffic (never "unlimited") and it is spent once used >= limit.
+    """
+    if getattr(user, "suspended_at", None) or getattr(user, "provisioning", False):
+        return False
+    if getattr(user, "lifecycle_status", None) not in (None, "", "active"):
+        return False
+    if getattr(user, "is_traffic_limited", False):
+        return getattr(user, "used_traffic", 0) < getattr(user, "traffic_limit", 0)
+    return True
+
+
+def _require_region_for_city(targeting: dict[str, Any]) -> None:
+    if targeting.get("city") and not targeting.get("region"):
+        raise ValueError(
+            "scrapy-proxyhat: city targeting needs a region (PROXYHAT_REGION / proxyhat_region) "
+            'together with the city, e.g. region="california", city="los_angeles".'
+        )
+
+
 class ProxyHatMiddleware:
     """Scrapy downloader middleware that routes every request through ProxyHat
     residential proxies.
@@ -37,6 +62,7 @@ class ProxyHatMiddleware:
         self.username = username
         self.password = password
         self.targeting = targeting
+        _require_region_for_city(targeting)
         # When sticky is configured at the settings level, build the connection URL
         # once (minting a single sticky sid) and reuse it for every non-overridden
         # request so the whole crawl pins one exit IP until the TTL expires. The SDK
@@ -63,7 +89,7 @@ class ProxyHatMiddleware:
     @staticmethod
     def _resolve_sub_user(api_key: str, want: str | None) -> tuple[str, str]:
         users = ProxyHat(api_key=api_key).sub_users.list()
-        usable = [u for u in users if not u.suspended_at and (u.traffic_limit == 0 or u.used_traffic < u.traffic_limit)]
+        usable = [u for u in users if _is_usable(u)]
         if want:
             chosen = next((u for u in users if u.uuid == want or u.name == want), None)
         else:
@@ -73,6 +99,7 @@ class ProxyHatMiddleware:
         return chosen.proxy_username, chosen.proxy_password
 
     def _build_url(self, targeting: dict[str, Any]) -> str:
+        _require_region_for_city(targeting)
         kwargs = {key: value for key, value in targeting.items() if value is not None}
         # Credentials live in the URL; Scrapy's HttpProxyMiddleware (priority 750,
         # runs after this one) moves them into the Proxy-Authorization header.
