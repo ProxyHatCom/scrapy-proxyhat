@@ -101,6 +101,7 @@ class TestApiKeyResolution:
                 name=None,
                 proxy_username="x",
                 proxy_password="pw",
+                is_traffic_limited=True,
                 traffic_limit=100,
                 used_traffic=100,
                 suspended_at=None,
@@ -110,3 +111,71 @@ class TestApiKeyResolution:
         monkeypatch.setattr("scrapy_proxyhat.middleware.ProxyHat", lambda **kw: fake_client)
         with pytest.raises(NotConfigured):
             make_mw({"PROXYHAT_API_KEY": "ph_key"})
+
+
+class TestAuditFixes:
+    def test_city_without_region_is_rejected(self):
+        mw = make_mw({"PROXYHAT_USERNAME": "ph-1", "PROXYHAT_PASSWORD": "pw", "PROXYHAT_CITY": "los_angeles"})
+        with pytest.raises(ValueError, match="region"):  # region may still come via meta, so checked per request
+            mw.process_request(Request("https://example.com"), None)
+
+    def test_region_and_city_ok(self):
+        mw = make_mw(
+            {
+                "PROXYHAT_USERNAME": "ph-1",
+                "PROXYHAT_PASSWORD": "pw",
+                "PROXYHAT_REGION": "california",
+                "PROXYHAT_CITY": "los_angeles",
+            }
+        )
+        req = Request("https://example.com")
+        mw.process_request(req, None)
+        assert "-region-california-city-los_angeles" in req.meta["proxy"]
+
+    def test_sub_user_pick_rules(self, monkeypatch):
+        def u(**kw):
+            base = dict(
+                uuid="u",
+                name=None,
+                proxy_username="x",
+                proxy_password="pw",
+                traffic_limit=0,
+                used_traffic=0,
+                suspended_at=None,
+                lifecycle_status="active",
+                is_traffic_limited=False,
+                provisioning=False,
+            )
+            base.update(kw)
+            return SimpleNamespace(**base)
+
+        users = [
+            u(proxy_username="prov", provisioning=True),
+            u(proxy_username="gone", lifecycle_status="deleting"),
+            u(proxy_username="zero", is_traffic_limited=True, traffic_limit=0),
+            u(proxy_username="ok"),
+        ]
+        fake = SimpleNamespace(sub_users=SimpleNamespace(list=lambda: users))
+        monkeypatch.setattr("scrapy_proxyhat.middleware.ProxyHat", lambda **kw: fake)
+        assert ProxyHatMiddleware._resolve_sub_user("k", None) == ("ok", "pw")
+
+
+class TestCityNeedsRegion:
+    BASE = {"PROXYHAT_USERNAME": "ph-1", "PROXYHAT_PASSWORD": "pw", "PROXYHAT_CITY": "los_angeles"}
+
+    def test_region_from_meta_is_allowed(self):
+        mw = make_mw(self.BASE)  # must not raise at init
+        req = Request("https://example.com", meta={"proxyhat_region": "california"})
+        mw.process_request(req, None)
+        assert "-region-california" in req.meta["proxy"] and "-city-los_angeles" in req.meta["proxy"]
+
+    def test_missing_region_raises_per_request(self):
+        mw = make_mw(self.BASE)
+        with pytest.raises(ValueError, match="region"):
+            mw.process_request(Request("https://example.com"), None)
+
+    def test_sticky_with_city_no_region_does_not_fail_init(self):
+        mw = make_mw({**self.BASE, "PROXYHAT_STICKY": "30m"})
+        req = Request("https://example.com", meta={"proxyhat_region": "california"})
+        mw.process_request(req, None)
+        assert "-sid-" in req.meta["proxy"]

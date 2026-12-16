@@ -12,7 +12,7 @@ Scrapy downloader middleware that routes every request through [ProxyHat](https:
 
 ## Why
 
-Scraping at scale from datacenter IPs gets you blocked and rate-limited. This middleware sends your Scrapy requests out through ProxyHat's residential IPs (50M+ across 148+ countries), with a fresh IP per request by default — no boilerplate.
+Scraping at scale from datacenter IPs gets you blocked and rate-limited. This middleware sends your Scrapy requests out through ProxyHat's residential IPs (50M+ across 195+ countries), with a fresh IP per request by default — no boilerplate.
 
 ## Install
 
@@ -38,7 +38,7 @@ PROXYHAT_API_KEY = "ph_your_api_key"
 # Optional targeting:
 PROXYHAT_COUNTRY = "us"          # ISO code or "any" (default)
 # PROXYHAT_REGION = "california"
-# PROXYHAT_CITY = "new_york"
+# PROXYHAT_CITY = "los_angeles"
 # PROXYHAT_STICKY = "30m"        # keep one IP; omit for rotating
 # PROXYHAT_FILTER = "high"       # AI IP-quality tier
 # PROXYHAT_SUBUSER = "<uuid or name>"   # pick a specific sub-user (with API key)
@@ -62,6 +62,14 @@ A request that already has `meta["proxy"]` set is left untouched.
 ## How it works
 
 The middleware builds a ProxyHat gateway connection URL (via the official [`proxyhat`](https://pypi.org/project/proxyhat/) SDK) and sets `request.meta["proxy"]`. Scrapy's built-in `HttpProxyMiddleware` (priority 750, runs after this one at 610) moves the credentials into the `Proxy-Authorization` header. Rotating targeting reuses a stable username so the gateway hands out a fresh residential IP per connection; sticky targeting pins one IP for the session.
+
+## Parallel use
+
+Rotating by default. If you set `PROXYHAT_STICKY`, the middleware mints one `sid` for the whole crawl — a sticky `sid` saturates at roughly 4-5 parallel tunnels, so with high `CONCURRENT_REQUESTS` the gateway starts refusing connections. Keep it rotating for volume. A per-request `proxyhat_sticky` override mints a fresh `sid` for that request only, so it does not pin an IP across requests.
+
+## Docs
+
+Full gateway reference (username grammar, ports, sticky vs rotating, city needs region): <https://docs.proxyhat.com/connecting>. Agent-oriented notes: [AGENTS.md](AGENTS.md).
 
 ## License
 
