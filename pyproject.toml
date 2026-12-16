@@ -24,7 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Internet :: WWW/HTTP",
 ]
-dependencies = ["scrapy>=2.11,<3", "proxyhat>=0.2.0,<0.3"]
+dependencies = ["scrapy>=2.11,<3", "proxyhat>=0.3.0,<0.4"]
 
 [project.urls]
 Homepage = "https://proxyhat.com"
