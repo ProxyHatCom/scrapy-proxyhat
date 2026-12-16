@@ -62,12 +62,14 @@ class ProxyHatMiddleware:
         self.username = username
         self.password = password
         self.targeting = targeting
-        _require_region_for_city(targeting)
+        # city-without-region is validated per request in _build_url: a region may
+        # still arrive through request.meta["proxyhat_region"].
         # When sticky is configured at the settings level, build the connection URL
         # once (minting a single sticky sid) and reuse it for every non-overridden
         # request so the whole crawl pins one exit IP until the TTL expires. The SDK
         # randomizes the sid on each call, so a stable sid means caching the URL.
-        self._sticky_url = self._build_url(targeting) if targeting.get("sticky") else None
+        city_ok = not targeting.get("city") or bool(targeting.get("region"))
+        self._sticky_url = self._build_url(targeting) if targeting.get("sticky") and city_ok else None
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> ProxyHatMiddleware:
