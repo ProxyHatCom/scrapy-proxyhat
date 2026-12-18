@@ -12,7 +12,7 @@ Scrapy downloader middleware that routes every request through [ProxyHat](https:
 
 ## Why
 
-Scraping at scale from datacenter IPs gets you blocked and rate-limited. This middleware sends your Scrapy requests out through ProxyHat's residential IPs (50M+ across 195+ countries), with a fresh IP per request by default — no boilerplate.
+Scraping at scale from datacenter IPs gets you blocked and rate-limited. This middleware sends your Scrapy requests out through ProxyHat's residential IPs (50M+ across 150+ countries), with a fresh IP per request by default — no boilerplate.
 
 ## Install
 
