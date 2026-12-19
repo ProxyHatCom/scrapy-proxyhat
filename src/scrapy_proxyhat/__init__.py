@@ -3,4 +3,4 @@
 from scrapy_proxyhat.middleware import ProxyHatMiddleware
 
 __all__ = ["ProxyHatMiddleware"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.1] - 2026-12-19
+
+### Changed
+- Allow `proxyhat>=0.3.0,<0.6`. SDK 0.4 and 0.5 only add API, and the cap at `<0.4` blocked installing this package next to crawl4ai-proxyhat, scrapegraphai-proxyhat or nodriver-proxyhat 0.3, which need `proxyhat>=0.5`.
+
 ## [0.2.0] - 2026-12-16
 
 - Requires `proxyhat>=0.3.0,<0.4`. The SDK now returns `socks5h://` for SOCKS5, so hostnames resolve at the gateway; auto-pick also skips `provisioning` sub-users.
